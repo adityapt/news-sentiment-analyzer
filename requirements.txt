@@ -5,6 +5,7 @@ beautifulsoup4>=4.12.0
 feedparser>=6.0.0
 requests>=2.31.0
 newsapi-python>=0.2.7
+trafilatura>=1.6.0
 
 # Backend
 fastapi>=0.109.0
@@ -19,14 +20,17 @@ alembic>=1.13.0
 python-dotenv>=1.0.0
 pydantic-settings>=2.0.0
 
-# NLP / Sentiment (Phase 2)
-# vaderSentiment>=3.3.2
-# transformers>=4.36.0
+# NLP / Sentiment
+vaderSentiment>=3.3.2
+# transformers>=4.36.0  # optional: FinBERT
 # torch>=2.0.0
 
 # Task queue (optional)
 # celery[redis]>=5.3.0
 # redis>=5.0.0
+
+# Algorithms
+numpy>=1.24.0
 
 # Dev & test
 pytest>=7.4.0

@@ -1,17 +1,24 @@
-"""NewsAPI.org scraper for financial news."""
+"""NewsAPI.org scraper using direct HTTP (no newsapi-python package required)."""
+from __future__ import annotations
+
 from datetime import datetime
 from typing import Iterator
 
-from newsapi import NewsAPIClient
+import requests
 
 from src.scrapers.base import NewsArticle, BaseNewsScraper
+
+NEWSAPI_BASE = "https://newsapi.org/v2"
+TIMEOUT = 15
 
 
 class NewsAPIScraper(BaseNewsScraper):
     source_id = "newsapi"
 
     def __init__(self, api_key: str):
-        self._client = NewsAPIClient(api_key=api_key)
+        self._api_key = api_key.strip()
+        if not self._api_key:
+            raise ValueError("NewsAPI api_key is required. Get one at https://newsapi.org")
 
     def fetch_articles(
         self,
@@ -22,14 +29,24 @@ class NewsAPIScraper(BaseNewsScraper):
         q = query or "stock market OR earnings OR economy"
         if tickers:
             q = f"({q}) AND ({' OR '.join(tickers)})"
+        params = {
+            "apiKey": self._api_key,
+            "q": q,
+            "language": "en",
+            "pageSize": min(limit, 100),
+        }
+        url = f"{NEWSAPI_BASE}/top-headlines"
         try:
-            data = self._client.get_top_headlines(
-                q=q,
-                language="en",
-                page_size=min(limit, 100),
-            )
-        except Exception as e:
+            resp = requests.get(url, params=params, timeout=TIMEOUT)
+            resp.raise_for_status()
+            data = resp.json()
+        except requests.RequestException as e:
             raise RuntimeError(f"NewsAPI request failed: {e}") from e
+        except ValueError as e:
+            raise RuntimeError(f"NewsAPI invalid response: {e}") from e
+
+        if data.get("status") != "ok":
+            raise RuntimeError(f"NewsAPI error: {data.get('message', 'unknown')}")
 
         for item in (data.get("articles") or [])[:limit]:
             if not item.get("title"):

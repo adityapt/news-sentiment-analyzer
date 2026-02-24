@@ -1,13 +1,16 @@
-"""SQLAlchemy models for news and sentiment."""
+"""SQLAlchemy models for news and sentiment. Compatible with SQLAlchemy 1.4 and 2.x."""
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import DateTime, Float, String, Text, func
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy import Column, DateTime, Float, Integer, String, Text, func
 
-
-class Base(DeclarativeBase):
-    pass
+try:
+    from sqlalchemy.orm import DeclarativeBase
+    class Base(DeclarativeBase):
+        pass
+except ImportError:
+    from sqlalchemy.ext.declarative import declarative_base
+    Base = declarative_base()
 
 
 class Article(Base):
@@ -15,19 +18,18 @@ class Article(Base):
 
     __tablename__ = "articles"
 
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    title: Mapped[str] = mapped_column(String(1024), nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    url: Mapped[str] = mapped_column(String(2048), unique=True, nullable=False)
-    source_id: Mapped[str] = mapped_column(String(64), nullable=False)
-    published_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    raw_content: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    tickers: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)  # JSON array as string
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    title = Column(String(1024), nullable=False)
+    description = Column(Text, nullable=True)
+    url = Column(String(2048), unique=True, nullable=False)
+    source_id = Column(String(64), nullable=False)
+    published_at = Column(DateTime(timezone=True), nullable=True)
+    raw_content = Column(Text, nullable=True)
+    tickers = Column(String(512), nullable=True)  # JSON array as string
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
 
-    # Sentiment (Phase 2)
-    sentiment_label: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)  # positive/negative/neutral
-    sentiment_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    sentiment_label = Column(String(32), nullable=True)  # positive/negative/neutral
+    sentiment_score = Column(Float, nullable=True)
 
     def __repr__(self) -> str:
         return f"<Article(id={self.id}, title={self.title[:50]!r}...)>"
