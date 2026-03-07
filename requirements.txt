@@ -22,12 +22,20 @@ pydantic-settings>=2.0.0
 
 # NLP / Sentiment
 vaderSentiment>=3.3.2
-# transformers>=4.36.0  # optional: FinBERT
-# torch>=2.0.0
+transformers>=4.36.0
+torch>=2.0.0
+sentencepiece>=0.1.99
 
 # Task queue (optional)
 # celery[redis]>=5.3.0
 # redis>=5.0.0
+
+# Stock price data (for correlation with sentiment; Google Finance has no public API)
+yfinance>=0.2.0
+
+# Plotting (overlay sentiment vs price)
+matplotlib>=3.7.0
+pandas>=2.0.0
 
 # Algorithms
 numpy>=1.24.0

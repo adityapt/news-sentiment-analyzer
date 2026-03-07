@@ -1,8 +1,8 @@
 """SQLAlchemy models for news and sentiment. Compatible with SQLAlchemy 1.4 and 2.x."""
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
-from sqlalchemy import Column, DateTime, Float, Integer, String, Text, func
+from sqlalchemy import Column, Date, DateTime, Float, Integer, String, Text, UniqueConstraint, func
 
 try:
     from sqlalchemy.orm import DeclarativeBase
@@ -11,6 +11,25 @@ try:
 except ImportError:
     from sqlalchemy.ext.declarative import declarative_base
     Base = declarative_base()
+
+
+class DailySentiment(Base):
+    """Sentiment tracked over time: one row per (date, ticker) with daily aggregates."""
+
+    __tablename__ = "daily_sentiment"
+    __table_args__ = (UniqueConstraint("date", "ticker", name="uq_daily_sentiment_date_ticker"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    date = Column(Date, nullable=False)
+    ticker = Column(String(16), nullable=False)
+    article_count = Column(Integer, nullable=False, default=0)
+    mean_score = Column(Float, nullable=False)
+    positive_count = Column(Integer, nullable=False, default=0)
+    negative_count = Column(Integer, nullable=False, default=0)
+    neutral_count = Column(Integer, nullable=False, default=0)
+
+    def __repr__(self) -> str:
+        return f"<DailySentiment(date={self.date}, ticker={self.ticker})>"
 
 
 class Article(Base):

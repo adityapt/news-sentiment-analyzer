@@ -16,7 +16,8 @@ except ImportError:
 def _log(msg):
     print(msg, flush=True)
 
-from src.scrapers import RSSScraper, NewsAPIScraper, normalize_url
+from config.settings import get_settings
+from src.scrapers import RSSScraper, NewsAPIScraper, EventRegistryScraper, normalize_url
 from src.scrapers.dedup import is_duplicate_url
 from src.db import init_db, get_db
 from src.db.models import Article
@@ -75,24 +76,40 @@ def main():
     seen = set()
     zillow_articles = []
 
-    # 1) NewsAPI: Zillow-specific (best source if key is set)
-    api_key = os.environ.get("NEWS_API_KEY", "").strip()
-    if api_key:
-        _log("Fetching from NewsAPI (q=Zillow)...")
+    settings = get_settings()
+    company_limit = settings.company_news_limit
+    # 1a) Event Registry (newsapi.ai) - https://newsapi.ai/documentation
+    er_key = (settings.event_registry_api_key or "").strip()
+    if er_key:
+        _log(f"Fetching from Event Registry / newsapi.ai (keyword=Zillow, limit={company_limit})...")
         try:
-            api = NewsAPIScraper(api_key=api_key)
-            for a in api.fetch_articles(query="Zillow", limit=50):
+            api = EventRegistryScraper(api_key=er_key)
+            for a in api.fetch_articles(query="Zillow", limit=company_limit):
                 if is_duplicate_url(a.url, seen):
                     continue
                 seen.add(normalize_url(a.url))
-                # Ensure tickers set for Zillow
+                a.tickers = ["ZG"]
+                zillow_articles.append(a)
+            _log(f"  Event Registry: {len(zillow_articles)} Zillow articles.")
+        except Exception as e:
+            _log(f"  Event Registry failed: {e}")
+    # 1b) NewsAPI (newsapi.org)
+    api_key = (settings.news_api_key or "").strip()
+    if api_key:
+        _log(f"Fetching from NewsAPI / newsapi.org (q=Zillow, limit={company_limit})...")
+        try:
+            api = NewsAPIScraper(api_key=api_key)
+            for a in api.fetch_articles(query="Zillow", limit=company_limit):
+                if is_duplicate_url(a.url, seen):
+                    continue
+                seen.add(normalize_url(a.url))
                 a.tickers = ["ZG"]
                 zillow_articles.append(a)
             _log(f"  NewsAPI: {len(zillow_articles)} Zillow articles.")
         except Exception as e:
             _log(f"  NewsAPI failed: {e}")
-    else:
-        _log("(Set NEWS_API_KEY in .env for Zillow-specific NewsAPI results.)")
+    if not er_key and not api_key:
+        _log("(Set EVENT_REGISTRY_API_KEY (newsapi.ai) or NEWS_API_KEY (newsapi.org) in .env.)")
 
     # 2) RSS: pull broad set, keep only Zillow-related
     _log("Fetching from RSS (filtering for Zillow/ZG)...")

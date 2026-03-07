@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>News Sentiment × Price</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 1rem 1.5rem;
+      background: #0f0f12;
+      color: #e4e4e7;
+      min-height: 100vh;
+    }
+    h1 { font-size: 1.5rem; font-weight: 600; margin-bottom: 1.5rem; letter-spacing: -0.02em; }
+    .controls {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 1.5rem;
+      padding: 1.25rem;
+      background: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 12px;
+    }
+    .controls label { font-size: 0.8125rem; color: #a1a1aa; font-weight: 500; }
+    input[type="text"] {
+      width: 5.5rem;
+      padding: 0.5rem 0.75rem;
+      font-size: 1rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border: 1px solid #3f3f46;
+      border-radius: 8px;
+      background: #0f0f12;
+      color: #e4e4e7;
+    }
+    input[type="text"]:focus {
+      outline: none;
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+    }
+    select {
+      padding: 0.5rem 0.75rem;
+      font-size: 0.875rem;
+      border: 1px solid #3f3f46;
+      border-radius: 8px;
+      background: #0f0f12;
+      color: #e4e4e7;
+      min-width: 6rem;
+    }
+    .btn-analyze {
+      padding: 0.6rem 1.25rem;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    }
+    .btn-analyze:hover:not(:disabled) { background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%); filter: brightness(1.05); }
+    .btn-analyze:disabled { opacity: 0.7; cursor: not-allowed; }
+    .status { font-size: 0.8125rem; color: #71717a; margin-left: 0.25rem; }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+    }
+    .summary .card {
+      background: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 8px;
+      padding: 0.75rem;
+      text-align: center;
+    }
+    .summary .card .value { font-size: 1.25rem; font-weight: 600; }
+    .summary .card .label { font-size: 0.75rem; color: #71717a; text-transform: uppercase; margin-top: 0.25rem; }
+    .summary .card.positive .value { color: #22c55e; }
+    .summary .card.negative .value { color: #ef4444; }
+    .summary .card.neutral .value { color: #a1a1aa; }
+    .chart-wrap {
+      background: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      min-height: 320px;
+    }
+    .error { color: #f87171; font-size: 0.875rem; margin-top: 0.5rem; }
+    .hint { color: #71717a; font-size: 0.8rem; margin-top: 1rem; }
+  </style>
+</head>
+<body>
+  <h1>News Sentiment × Price</h1>
+  <div class="controls">
+    <label for="ticker">Ticker</label>
+    <input type="text" id="ticker" placeholder="e.g. AAPL" maxlength="10" />
+    <label for="period">Period</label>
+    <select id="period">
+      <option value="1mo">1 month</option>
+      <option value="3mo" selected>3 months</option>
+      <option value="6mo">6 months</option>
+      <option value="1y">1 year</option>
+    </select>
+    <button type="button" id="go" class="btn-analyze">Analyze</button>
+    <span id="status" class="status" aria-live="polite"></span>
+  </div>
+  <div id="error" class="error" role="alert" hidden></div>
+  <div class="summary" id="summary" hidden>
+    <div class="card positive"><span class="value" id="val-pos">0</span><div class="label">Positive</div></div>
+    <div class="card negative"><span class="value" id="val-neg">0</span><div class="label">Negative</div></div>
+    <div class="card neutral"><span class="value" id="val-neu">0</span><div class="label">Neutral</div></div>
+    <div class="card"><span class="value" id="val-avg">0</span><div class="label">Avg score</div></div>
+    <div class="card"><span class="value" id="val-total">0</span><div class="label">Articles</div></div>
+  </div>
+  <div class="chart-wrap" id="chartWrap" hidden>
+    <canvas id="chart" width="800" height="300"></canvas>
+  </div>
+  <p class="hint">Enter a ticker and click Analyze to fetch news (company is resolved from the ticker), run sentiment, and show the chart. First run takes 1–2 min. Price from yfinance.</p>
+
+  <script>
+    const tickerEl = document.getElementById('ticker');
+    const periodEl = document.getElementById('period');
+    const goBtn = document.getElementById('go');
+    const statusEl = document.getElementById('status');
+    const errorEl = document.getElementById('error');
+    const summaryEl = document.getElementById('summary');
+    const chartWrap = document.getElementById('chartWrap');
+    let chart = null;
+
+    function showError(msg) {
+      errorEl.textContent = msg;
+      errorEl.hidden = false;
+    }
+    function clearError() {
+      errorEl.textContent = '';
+      errorEl.hidden = true;
+    }
+
+    function renderSummary(s) {
+      summaryEl.hidden = false;
+      document.getElementById('val-pos').textContent = s.positive;
+      document.getElementById('val-neg').textContent = s.negative;
+      document.getElementById('val-neu').textContent = s.neutral;
+      document.getElementById('val-avg').textContent = s.avg_score.toFixed(3);
+      document.getElementById('val-total').textContent = s.total;
+    }
+
+    function renderChart(data) {
+      chartWrap.hidden = false;
+      const prices = data.prices || [];
+      const sent = data.sentiment_daily || [];
+      const priceLabels = prices.map(p => p.date);
+      const priceValues = prices.map(p => p.close);
+      const norm = (x) => String(x).slice(0, 10);
+      const sentByDate = Object.fromEntries(sent.map(s => [norm(s.date), s.mean_score]));
+      // Use 0 (neutral) for days with no articles so sentiment line spans full period
+      const sentValues = priceLabels.map(d => sentByDate[norm(d)] ?? 0);
+
+      if (chart) chart.destroy();
+      const ctx = document.getElementById('chart').getContext('2d');
+      chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: priceLabels,
+          datasets: [
+            {
+              label: 'Close price',
+              data: priceValues,
+              borderColor: 'rgb(59, 130, 246)',
+              backgroundColor: 'rgba(59, 130, 246, 0.1)',
+              yAxisID: 'y',
+              tension: 0.2,
+              fill: false,
+            },
+            {
+              label: 'Avg sentiment',
+              data: sentValues,
+              borderColor: 'rgb(251, 146, 60)',
+              backgroundColor: 'rgba(251, 146, 60, 0.1)',
+              yAxisID: 'y1',
+              tension: 0.2,
+              fill: false,
+              spanGaps: true,
+            },
+          ],
+        },
+        // No-news days shown as 0 (neutral) so line runs full duration
+        options: {
+          responsive: true,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top' },
+          },
+          scales: {
+            y: {
+              type: 'linear',
+              display: true,
+              position: 'left',
+              title: { display: true, text: 'Close price' },
+              grid: { color: 'rgba(255,255,255,0.06)' },
+              ticks: { color: '#a1a1aa' },
+            },
+            y1: {
+              type: 'linear',
+              display: true,
+              position: 'right',
+              min: -1.05,
+              max: 1.05,
+              title: { display: true, text: 'Sentiment' },
+              grid: { drawOnChartArea: false },
+              ticks: { color: '#a1a1aa' },
+            },
+            x: {
+              grid: { color: 'rgba(255,255,255,0.06)' },
+              ticks: { color: '#a1a1aa', maxTicksLimit: 10 },
+            },
+          },
+        },
+      });
+    }
+
+    async function loadChart() {
+      const ticker = tickerEl.value.trim().toUpperCase();
+      if (!ticker) {
+        showError('Enter a ticker.');
+        return;
+      }
+      clearError();
+      try {
+        const res = await fetch(`/api/analyze?ticker=${encodeURIComponent(ticker)}&period=${encodeURIComponent(periodEl.value)}`);
+        if (!res.ok) throw new Error((await res.text()) || 'Request failed');
+        const data = await res.json();
+        renderSummary(data.summary);
+        renderChart(data);
+      } catch (e) {
+        showError(e.message || 'Request failed.');
+      }
+    }
+
+    async function run() {
+      const ticker = tickerEl.value.trim().toUpperCase();
+      if (!ticker) {
+        showError('Enter a ticker.');
+        return;
+      }
+      clearError();
+      goBtn.disabled = true;
+      summaryEl.hidden = true;
+      chartWrap.hidden = true;
+      if (chart) { chart.destroy(); chart = null; }
+      statusEl.textContent = 'Fetching news & running sentiment (1–2 min)…';
+      try {
+        const pullRes = await fetch('/api/pull', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ticker, company: '' }),
+        });
+        const pullData = await pullRes.json().catch(() => ({}));
+        if (!pullRes.ok) {
+          const msg = pullData.detail ? (Array.isArray(pullData.detail) ? pullData.detail[0]?.msg || pullData.detail[0] : pullData.detail) : 'Fetch failed';
+          throw new Error(msg);
+        }
+        statusEl.textContent = 'Loading chart…';
+        await loadChart();
+        statusEl.textContent = pullData.total ? `${pullData.total} articles · done` : 'Done';
+        chartWrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (e) {
+        statusEl.textContent = '';
+        showError(e.message || 'Failed');
+      } finally {
+        goBtn.disabled = false;
+      }
+    }
+
+    goBtn.addEventListener('click', run);
+    tickerEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+  </script>
+</body>
+</html>

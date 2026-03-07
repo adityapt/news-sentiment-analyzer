@@ -25,9 +25,13 @@ def test_rss():
     return len(articles)
 
 def test_newsapi():
-    key = os.environ.get("NEWS_API_KEY", "").strip()
+    try:
+        from config.settings import get_settings
+        key = (get_settings().news_api_key or "").strip()
+    except Exception:
+        key = ""
     if not key:
-        print("  NewsAPI: skip (set NEWS_API_KEY to test)", flush=True)
+        print("  NewsAPI: skip (set NEWS_API_KEY in .env to test)", flush=True)
         return 0
     print("Testing NewsAPI (q=Zillow, limit=3)...", flush=True)
     from src.scrapers import NewsAPIScraper

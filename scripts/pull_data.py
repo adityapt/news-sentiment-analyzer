@@ -24,6 +24,7 @@ try:
 except ImportError:
     pass
 
+from config.settings import get_settings
 from src.scrapers import RSSScraper, normalize_url
 from src.db import init_db, get_db
 from src.db.models import Article
@@ -32,8 +33,9 @@ from src.db.models import Article
 def main():
     _log("Initializing DB...")
     init_db()
-    limit = int(os.environ.get("PULL_LIMIT", "300"))
-    max_per_feed = int(os.environ.get("MAX_PER_FEED", "10"))
+    settings = get_settings()
+    limit = settings.pull_limit
+    max_per_feed = settings.max_per_feed
 
     _log(f"Pulling up to {limit} articles (max {max_per_feed} per feed)...")
     rss = RSSScraper(max_per_feed=max_per_feed)

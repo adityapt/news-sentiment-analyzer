@@ -10,11 +10,11 @@ from datetime import datetime
 # Project root
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from src.scrapers import RSSScraper, normalize_url
+from config.settings import get_settings
+from src.scrapers import RSSScraper, NewsAPIScraper, normalize_url
 from src.scrapers.dedup import is_duplicate_url
 from src.algorithms import extract_tickers
 
-from src.scrapers import NewsAPIScraper
 HAS_NEWSAPI = NewsAPIScraper is not None
 
 QUERY = "Zillow"
@@ -50,8 +50,8 @@ def main():
         if any(k in text for k in KEYWORDS) or "zillow" in text:
             articles.append(a)
 
-    # 2) NewsAPI (if key set and package available): search "Zillow"
-    api_key = os.environ.get("NEWS_API_KEY", "").strip()
+    # 2) NewsAPI (key from config / .env)
+    api_key = (get_settings().news_api_key or "").strip()
     if api_key and HAS_NEWSAPI:
         print("Fetching from NewsAPI (Zillow)...")
         try:
